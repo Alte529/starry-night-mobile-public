@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 纯离线应用：禁止一切明文 HTTP 流量，本地资源经 WebView/本地服务加载 -->
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
