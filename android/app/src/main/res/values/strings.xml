@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Starry Night</string>
+    <string name="title_activity_main">Starry Night</string>
+    <string name="package_name">com.starrynight.player</string>
+    <string name="custom_url_scheme">com.starrynight.player</string>
+</resources>
