@@ -1,0 +1,26 @@
+# 依赖
+node_modules/
+
+# 内置种子曲库（源素材，不入库；随 Release 分发包提供）
+stage_library/
+
+# Android 构建产物与本地配置
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+
+# 同步生成的 Web 副本与内置曲库副本（由 capacitor sync / 打包流程生成）
+android/app/src/main/assets/public/
+android/app/src/main/assets/seed_library/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+
+# 日志 / 编辑器 / 临时
+*.log
+*.iml
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
