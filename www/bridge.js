@@ -536,6 +536,32 @@
     Player.addListener('onEnded', function () { updateState({ playing: false, position: 0, duration: 0 }); });
   }
 
+  // ---- 轻提示：导入/挂载类操作的可见反馈（原先失败只进 console，界面毫无反应）----
+  function toast(msg) {
+    var el = document.getElementById('__toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = '__toast';
+      el.style.cssText = 'position:fixed;left:50%;bottom:18%;transform:translateX(-50%);' +
+        'max-width:760px;text-align:center;background:rgba(8,12,20,.92);color:#eaf6ff;' +
+        'font-size:26px;line-height:1.35;padding:16px 28px;border-radius:20px;' +
+        'box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:99999;pointer-events:none;' +
+        'opacity:0;transition:opacity .22s ease;';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.opacity = '1';
+    clearTimeout(el.__t);
+    el.__t = setTimeout(function () { el.style.opacity = '0'; }, 1900);
+  }
+  // 原生 reject 的 message 常带 "xxx: 原因"，取冒号后更易懂
+  function humanErr(e, fallback) {
+    var m = (e && (e.message || e.errorMessage)) || '';
+    if (!m) return fallback;
+    var k = m.indexOf(':');
+    return k >= 0 && k < m.length - 1 ? m.slice(k + 1).trim() : m;
+  }
+
   // ---- 弹层动作 ----
   async function doAction(action, el) {
     if (action === 'cancel') { if (window.closeModal) window.closeModal(); return; }
@@ -547,28 +573,34 @@
       case 'pickAudio':
         try {
           var t = await Library.pickAudio();
-          if (t) { tracks.push(t); render(); playTrack(t, tracks.length - 1); updateStats(); }
-        } catch (e) { console.warn('pickAudio failed', e); }
+          if (t) { tracks.push(t); render(); playTrack(t, tracks.length - 1); updateStats(); toast('已导入：' + (t.title || '曲目')); }
+        } catch (e) { console.warn('pickAudio failed', e); toast(humanErr(e, '音频导入失败')); }
         break;
       case 'pickCover':
-        if (!current) { flash(action); return; }
+        if (!current) { toast('请先在列表中选一首歌'); return; }
         try {
           var updated = await Library.pickCover({ id: current.id });
           if (updated) {
             var i = tracks.indexOf(current);
-            tracks[i] = updated; current = updated; render(); showTrack(updated);
+            if (i < 0) { for (var i2 = 0; i2 < tracks.length; i2++) { if (String(tracks[i2].id) === String(updated.id)) { i = i2; break; } } }
+            if (i >= 0) tracks[i] = updated;
+            current = updated; render(); showTrack(updated);
+            toast('封面已更新');
           }
-        } catch (e) { console.warn('pickCover failed', e); }
+        } catch (e) { console.warn('pickCover failed', e); toast(humanErr(e, '封面设置失败')); }
         break;
       case 'pickLrc':
-        if (!current) { flash(action); return; }
+        if (!current) { toast('请先在列表中选一首歌'); return; }
         try {
           var up = await Library.pickLrc({ id: current.id });
           if (up) {
             var j = tracks.indexOf(current);
-            tracks[j] = up; current = up; render(); showTrack(up);
+            if (j < 0) { for (var j2 = 0; j2 < tracks.length; j2++) { if (String(tracks[j2].id) === String(up.id)) { j = j2; break; } } }
+            if (j >= 0) tracks[j] = up;
+            current = up; render(); showTrack(up);
+            toast(up.lyricText ? '歌词已更新' : '歌词已选择，但内容为空');
           }
-        } catch (e) { console.warn('pickLrc failed', e); }
+        } catch (e) { console.warn('pickLrc failed', e); toast(humanErr(e, '歌词设置失败')); }
         break;
       case 'pickFolder':
         try {
@@ -576,8 +608,9 @@
           if (res && res.tracks && res.tracks.length) {
             res.tracks.forEach(function (t) { tracks.push(t); });
             render(); syncQueue(-1); updateStats();
+            toast('已导入 ' + res.tracks.length + ' 首');
           }
-        } catch (e) { console.warn('pickFolder failed', e); }
+        } catch (e) { console.warn('pickFolder failed', e); toast(humanErr(e, '文件夹导入失败')); }
         break;
       case 'validate':
         try {
