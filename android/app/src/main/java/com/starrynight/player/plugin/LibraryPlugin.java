@@ -513,11 +513,11 @@ public class LibraryPlugin extends Plugin {
 
     @PluginMethod
     public void pickCover(PluginCall call) {
-        String id = call.getString("id", "");
+        // 目标曲目 id 随 PluginCall 参数保存，回调里再取；回调名必须是固定方法名
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("image/*");
-        startActivityForResult(call, intent, "onCoverPicked:" + id);
+        startActivityForResult(call, intent, "onCoverPicked");
     }
 
     @ActivityCallback
@@ -556,11 +556,13 @@ public class LibraryPlugin extends Plugin {
 
     @PluginMethod
     public void pickLrc(PluginCall call) {
-        String id = call.getString("id", "");
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/*");
-        startActivityForResult(call, intent, "onLrcPicked:" + id);
+        intent.setType("*/*");
+        // LRC 常被系统识别成 text/plain 或 application/octet-stream，多给几种类型避免选不到
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "text/plain", "text/*", "application/octet-stream", "application/x-subrip"});
+        startActivityForResult(call, intent, "onLrcPicked");
     }
 
     @ActivityCallback
@@ -757,9 +759,26 @@ public class LibraryPlugin extends Plugin {
     private String readLrcText(String rel) {
         if (!fileExists(rel)) return "";
         try {
-            return new String(readBytes(new File(filesDir(), rel)), "UTF-8");
+            return decodeText(readBytes(new File(filesDir(), rel)));
         } catch (Exception e) {
             return "";
+        }
+    }
+
+    // 先按严格 UTF-8 解码，遇到非法字节再按 GBK（国内 LRC 常见编码），避免中文歌词变乱码
+    private String decodeText(byte[] bytes) {
+        try {
+            java.nio.charset.CharsetDecoder dec = java.nio.charset.StandardCharsets.UTF_8.newDecoder();
+            dec.onMalformedInput(java.nio.charset.CodingErrorAction.REPORT);
+            dec.onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
+            String s = dec.decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+            return s.startsWith("\uFEFF") ? s.substring(1) : s;
+        } catch (Exception e) {
+            try {
+                return new String(bytes, "GBK");
+            } catch (Exception e2) {
+                return new String(bytes);
+            }
         }
     }
 
